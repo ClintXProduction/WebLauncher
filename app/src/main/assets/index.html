@@ -4,96 +4,195 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Home</title>
 <style>
+  :root{--cols:4;--accent:#4f7cff;--isz:54px;--rad:26%}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;background:linear-gradient(160deg,#10131c,#1b2338) fixed;color:#fff;font-family:system-ui,sans-serif;min-height:100vh}
+  body{margin:0;background:linear-gradient(160deg,#10131c,#1b2338) fixed;color:#fff;font-family:system-ui,sans-serif;min-height:100vh;padding-bottom:130px;text-shadow:0 1px 3px #0006}
+  #wp{position:fixed;inset:-24px;background-size:cover;background-position:center;z-index:-2;display:none}
+  #dim{position:fixed;inset:0;background:#000;opacity:0;z-index:-1;pointer-events:none}
   header{padding:44px 20px 8px;text-align:center}
-  #time{font-size:60px;font-weight:200}#date{opacity:.6}
+  #time{font-size:60px;font-weight:200}#date{opacity:.7}#greet{margin-top:6px;font-size:16px;opacity:.9}
   .bar{display:flex;gap:8px;padding:12px 16px}
-  .bar input{flex:1;padding:14px 16px;border-radius:14px;border:0;background:#ffffff1c;color:#fff;font-size:16px}
-  button{padding:14px 18px;border:0;border-radius:14px;background:#4f7cff;color:#fff;font-size:16px}
-  h3{margin:18px 16px 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;display:flex;justify-content:space-between}
-  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 4px;padding:10px 8px}
-  .app{text-align:center;font-size:12px;background:none;padding:6px 2px;color:#fff;min-width:0}
-  .app .ico{width:54px;height:54px;border-radius:13px;margin:0 auto 6px;background:#ffffff1f;display:grid;place-items:center;font-size:22px;font-weight:600;overflow:hidden}
+  .bar input{flex:1;padding:14px 16px;border-radius:14px;border:0;background:#ffffff26;color:#fff;font-size:16px;text-shadow:none}
+  .bar input::placeholder{color:#ffffffa0}
+  button{padding:14px 18px;border:0;border-radius:14px;background:var(--accent);color:#fff;font-size:16px}
+  h3{margin:18px 16px 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;display:flex;justify-content:space-between;align-items:center}
+  .grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:16px 4px;padding:10px 8px}
+  .app{text-align:center;font-size:12px;background:none;padding:6px 2px;color:#fff;min-width:0;text-shadow:0 1px 3px #0008}
+  .app .ico{width:var(--isz);height:var(--isz);border-radius:var(--rad);margin:0 auto 6px;background:#ffffff26;display:grid;place-items:center;font-size:calc(var(--isz)*.4);font-weight:600;overflow:hidden}
   .app .ico img{width:100%;height:100%;object-fit:cover}
   .app span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #status{text-align:center;font-size:11px;opacity:.4;padding:16px 0 40px}
-  .link{background:none;padding:0;font-size:12px;color:#8fb0ff}
+  body.nolabels .app span{display:none}
+  #status{text-align:center;font-size:11px;opacity:.4;padding:16px 0}
+  .link{background:none;padding:0;font-size:12px;color:#cfe0ff}
+  #dock{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#0b0e14c0;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  #dock .app{width:calc(var(--isz) + 22px)}
+  /* content blocks */
+  .blk{margin:10px 16px;border-radius:18px;overflow:hidden;background:#ffffff1c;text-shadow:none}
+  .blk.tap{cursor:pointer}.blk.tap:active{transform:scale(.99)}
+  .bt{padding:12px 14px}.bt b{display:block;font-size:16px}
+  .bt p{margin:4px 0 0;opacity:.85;font-size:14px;white-space:pre-wrap;line-height:1.35}
+  .bimg{width:100%;max-height:220px;object-fit:cover;display:block}
+  .blk.banner{min-height:160px;display:flex;align-items:flex-end;background:linear-gradient(135deg,var(--accent),#1b2338) center/cover}
+  .blk.banner .bt{width:100%;background:linear-gradient(transparent,#000b);color:#fff;padding-top:36px}
+  .blk.notice{background:var(--accent)}
+  .blk.notice .bt{padding:10px 14px}
 </style></head>
 <body>
-<header><div id="time"></div><div id="date"></div></header>
-<div class="bar"><input id="q" placeholder="Search the web" enterkeyhint="search"><button id="go">Go</button></div>
+<div id="wp"></div><div id="dim"></div>
+<header id="hdr"><div id="time"></div><div id="date"></div><div id="greet"></div></header>
+<div class="bar" id="bar"><input id="q" placeholder="Search the web" enterkeyhint="search"><button id="go">Go</button></div>
 
+<div id="blocksTop"></div>
 <div id="store"></div>
+<div id="blocksBottom"></div>
 
-<h3><span>All installed apps</span><button class="link" id="toggle">Show</button></h3>
-<div id="installed" class="grid" style="display:none"></div>
+<div id="instWrap" style="display:none">
+  <h3><span>All installed apps</span><button class="link" id="toggle">Show</button></h3>
+  <div id="installed" class="grid" style="display:none"></div>
+</div>
 <div id="status"></div>
+<div id="dock" style="display:none"></div>
 
 <script>
-// >>> PASTE YOUR SUPABASE VALUES (anon key only) <<<
 const SB_URL = 'https://zimaxfdivtlxzmphlntv.supabase.co';
 const SB_KEY = 'sb_publishable_gI3YC-jGC-7a7BdFRO6OiQ_BLsI1xPI';
 
 const $ = id => document.getElementById(id);
 const hasApp = typeof Android !== 'undefined';
+const DEF = {show_installed:false,show_search:true,show_clock:true,columns:4,clock_24h:false,greeting:'',wallpaper_url:'',
+  wallpaper_dim:0,wallpaper_blur:0,bg_color1:'#10131c',bg_color2:'#1b2338',accent:'#4f7cff',icon_shape:'squircle',icon_size:54,show_labels:true};
+let apps = [], blocks = [], cfg = {...DEF};
 
-/* clock + search */
-function tick(){const d=new Date();
-  $('time').textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-  $('date').textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});}
-tick();setInterval(tick,10000);
+/* ---------- clock / search ---------- */
+function tick(){
+  const d=new Date();
+  $('time').textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:!cfg.clock_24h});
+  $('date').textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
+}
+setInterval(tick,10000);
 function search(){const t=$('q').value.trim();if(t)location.href='https://www.google.com/search?q='+encodeURIComponent(t);}
 $('go').onclick=search;$('q').onkeydown=e=>{if(e.key==='Enter')search()};
 
-/* tile builder */
-function tile(name, iconUrl, pkg, onTap){
+/* ---------- launching ---------- */
+function launch(a){
+  if(hasApp&&a.package&&Android.openApp(a.package))return;      // installed -> open it
+  if(a.url){hasApp?Android.openUrl(a.url):(location.href=a.url);return}
+  hasApp?Android.toast(a.name+' is not installed'):alert(a.name+' is not installed');
+}
+function openLink(l,name){
+  if(!l)return;
+  if(l.startsWith('app:')){launch({package:l.slice(4),name:name||'App'});return}
+  hasApp?Android.openUrl(l):(location.href=l);
+}
+
+/* ---------- tiles ---------- */
+function tile(name,iconUrl,pkg,onTap){
   const b=document.createElement('button');b.className='app';
   const ico=document.createElement('div');ico.className='ico';
   const letter=()=>{ico.replaceChildren();ico.textContent=(name||'?')[0].toUpperCase()};
-  let src=iconUrl||(hasApp&&pkg?Android.getIcon(pkg):'');
+  const src=iconUrl||(hasApp&&pkg?Android.getIcon(pkg):'');
   if(src){const im=new Image();im.src=src;im.onerror=letter;ico.append(im)}else letter();
   const s=document.createElement('span');s.textContent=name;
   b.append(ico,s);b.onclick=onTap;return b;
 }
 
-/* store apps from Supabase */
-function launch(a){
-  if(hasApp&&a.package&&Android.openApp(a.package))return;     // installed -> open it
-  if(a.url){hasApp?Android.openUrl(a.url):(location.href=a.url);return}
-  hasApp?Android.toast(a.name+' is not installed'):alert(a.name+' is not installed');
+/* ---------- content blocks ---------- */
+function ink(hex){
+  if(!/^#[0-9a-f]{6}$/i.test(hex||''))return null;
+  const n=parseInt(hex.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255;
+  return (r*299+g*587+b*114)/1000>150?'#111':'#fff';
 }
-function renderStore(apps){
+function blockEl(b){
+  const el=document.createElement('div');el.className='blk '+(b.style||'card');
+  if(b.bg_color){el.style.background=b.bg_color;el.style.color=ink(b.bg_color)||'#fff'}
+  if(b.style==='banner'&&b.image_url)el.style.backgroundImage='url('+JSON.stringify(b.image_url)+')';
+  if(b.style!=='banner'&&b.style!=='notice'&&b.image_url){const im=new Image();im.src=b.image_url;im.className='bimg';el.append(im)}
+  if(b.title||b.body){
+    const t=document.createElement('div');t.className='bt';
+    if(b.title){const x=document.createElement('b');x.textContent=b.title;t.append(x)}
+    if(b.body){const p=document.createElement('p');p.textContent=b.body;t.append(p)}
+    el.append(t);
+  }
+  if(b.link_url){el.classList.add('tap');el.onclick=()=>openLink(b.link_url,b.title)}
+  return el;
+}
+function renderBlocks(){
+  ['top','bottom'].forEach(pos=>{
+    const box=$(pos==='top'?'blocksTop':'blocksBottom');box.replaceChildren();
+    blocks.filter(b=>(b.position||'top')===pos).forEach(b=>box.append(blockEl(b)));
+  });
+}
+
+/* ---------- apply design ---------- */
+function applyCfg(){
+  const r=document.documentElement.style;
+  r.setProperty('--cols',cfg.columns||4);
+  r.setProperty('--accent',cfg.accent||'#4f7cff');
+  r.setProperty('--isz',(cfg.icon_size||54)+'px');
+  r.setProperty('--rad',{round:'50%',square:'8px',squircle:'26%'}[cfg.icon_shape]||'26%');
+  document.body.style.background='linear-gradient(160deg,'+(cfg.bg_color1||'#10131c')+','+(cfg.bg_color2||'#1b2338')+') fixed';
+  const wp=$('wp');
+  if(cfg.wallpaper_url){wp.style.backgroundImage='url('+JSON.stringify(cfg.wallpaper_url)+')';wp.style.filter='blur('+(cfg.wallpaper_blur||0)+'px)';wp.style.display='block'}
+  else wp.style.display='none';
+  $('dim').style.opacity=(cfg.wallpaper_dim||0)/100;
+  $('hdr').style.display=(cfg.show_clock||cfg.greeting)?'':'none';
+  $('time').style.display=$('date').style.display=cfg.show_clock?'':'none';
+  $('greet').textContent=cfg.greeting||'';
+  $('bar').style.display=cfg.show_search?'':'none';
+  $('instWrap').style.display=cfg.show_installed?'':'none';
+  document.body.classList.toggle('nolabels',cfg.show_labels===false);
+  tick();
+}
+
+/* ---------- apps ---------- */
+function renderApps(){
   const root=$('store');root.replaceChildren();
-  const groups={};apps.forEach(a=>(groups[a.category||'General']??=[]).push(a));
+  const groups={};
+  apps.filter(a=>!a.pinned).forEach(a=>(groups[a.category||'General']??=[]).push(a));
   Object.keys(groups).forEach(cat=>{
     const h=document.createElement('h3');h.textContent=cat;
     const g=document.createElement('div');g.className='grid';
     groups[cat].forEach(a=>g.append(tile(a.name,a.icon_url,a.package,()=>launch(a))));
     root.append(h,g);
   });
+  const dock=$('dock');dock.replaceChildren();
+  const pins=apps.filter(a=>a.pinned);
+  pins.forEach(a=>dock.append(tile(a.name,a.icon_url,a.package,()=>launch(a))));
+  dock.style.display=pins.length?'flex':'none';
 }
-async function loadStore(){
-  try{const c=JSON.parse(localStorage.getItem('apps_cache')||'null');if(c)renderStore(c)}catch(e){}
-  try{
-    const r=await fetch(SB_URL+'/rest/v1/apps?visible=eq.true&select=*&order=sort_order.asc,name.asc',
-      {headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}});
-    if(!r.ok)throw new Error(r.status);
-    const apps=await r.json();renderStore(apps);
-    try{localStorage.setItem('apps_cache',JSON.stringify(apps))}catch(e){}
-    $('status').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-  }catch(e){$('status').textContent='Offline – showing saved list'}
-}
-loadStore();
+function renderAll(){applyCfg();renderBlocks();renderApps()}
 
-/* installed apps drawer */
+/* ---------- live sync with Supabase ---------- */
+async function get(path){
+  const r=await fetch(SB_URL+'/rest/v1/'+path,{headers:{apikey:SB_KEY}});
+  if(!r.ok)throw new Error(r.status);return r.json();
+}
+async function sync(){
+  try{
+    const [a,s,b]=await Promise.all([
+      get('apps?visible=eq.true&select=*&order=sort_order.asc,name.asc'),
+      get('launcher_settings?id=eq.1&select=*'),
+      get('launcher_blocks?visible=eq.true&select=*&order=sort_order.asc,created_at.asc')]);
+    apps=a;blocks=b;cfg={...DEF,...Object.fromEntries(Object.entries(s[0]||{}).filter(([,v])=>v!==null))};
+    try{localStorage.setItem('lc_cache2',JSON.stringify({apps,blocks,cfg}))}catch(e){}
+    renderAll();
+    $('status').textContent='Synced '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  }catch(e){$('status').textContent='Offline – showing saved version'}
+}
+try{const c=JSON.parse(localStorage.getItem('lc_cache2')||'null');if(c){apps=c.apps;blocks=c.blocks;cfg={...DEF,...c.cfg}}}catch(e){}
+renderAll();tick();
+sync();
+setInterval(sync,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+window.addEventListener('homepressed',()=>{window.scrollTo(0,0);sync()});
+
+/* ---------- installed-apps drawer (only if admin enabled it) ---------- */
 let built=false;
 $('toggle').onclick=()=>{
   const g=$('installed'),open=g.style.display==='none';
   g.style.display=open?'grid':'none';$('toggle').textContent=open?'Hide':'Show';
   if(open&&!built&&hasApp){built=true;
     JSON.parse(Android.getApps()).forEach(a=>g.append(tile(a.name,'',a.package,()=>Android.openApp(a.package))));}
-  if(open&&!hasApp)g.textContent='Open inside the launcher app to see installed apps';
+  if(open&&!hasApp)g.textContent='Open inside the launcher app';
 };
-window.addEventListener('homepressed',()=>window.scrollTo(0,0));
 </script></body></html>
