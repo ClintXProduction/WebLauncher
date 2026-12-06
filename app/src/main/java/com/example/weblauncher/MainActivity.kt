@@ -1,6 +1,12 @@
 package com.example.weblauncher
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.os.Build
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DownloadManager
@@ -56,6 +62,38 @@ class MainActivity : Activity() {
         web.webChromeClient = chrome
         web.setDownloadListener { url, ua, cd, mime, _ -> download(url, ua, cd, mime) }
         web.loadUrl(BuildConfig.HOME_URL)
+        askNotifPermission()
+        scheduleJob()
+        handleLink(intent.getStringExtra("link"))
+    }
+
+    private fun askNotifPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
+        }
+    }
+
+    // background check for new notifications (~every 15 min)
+    private fun scheduleJob() {
+        try {
+            val js = getSystemService(JOB_SCHEDULER_SERVICE) as JobScheduler
+            if (js.allPendingJobs.none { it.id == 1 }) {
+                js.schedule(JobInfo.Builder(1, ComponentName(this, PollJob::class.java))
+                    .setPeriodic(15 * 60 * 1000L)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPersisted(true).build())
+            }
+        } catch (e: Exception) { }
+    }
+
+    // tapping a notification: "app:com.pkg" opens an app, anything else opens as a page
+    private fun handleLink(link: String?) {
+        if (link.isNullOrBlank()) return
+        if (link.startsWith("app:")) {
+            val i = packageManager.getLaunchIntentForPackage(link.removePrefix("app:"))
+            if (i != null) startActivity(i)
+        } else open(link)
     }
 
     /** Open any URL: web pages stay inside, everything else goes to Android. */
@@ -207,12 +245,14 @@ class MainActivity : Activity() {
             return true
         }
         @JavascriptInterface fun openUrl(url: String) = runOnUiThread { open(url) }
+        @JavascriptInterface fun pollNotifications() { Thread { try { Notifier.poll(applicationContext) } catch (e: Exception) { } }.start() }
         @JavascriptInterface fun openSettings() = runOnUiThread { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         @JavascriptInterface fun toast(msg: String) = runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show() }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handleLink(intent.getStringExtra("link"))
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             web.evaluateJavascript("window.dispatchEvent(new Event('homepressed'))", null)
             if (web.url != BuildConfig.HOME_URL) web.loadUrl(BuildConfig.HOME_URL)
