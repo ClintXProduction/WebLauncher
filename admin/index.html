@@ -29,7 +29,7 @@
   .sw span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
   .sw input:checked+span{background:var(--ok)}.sw input:checked+span:before{transform:translateX(20px)}
   .tabs{display:flex;gap:6px;margin-bottom:16px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
-  .tabs button{flex:1;background:#ffffff10;color:var(--mut)}.tabs button.active{background:var(--acc);color:#fff}
+  .tabs button{flex:1;padding:10px 2px;font-size:13px;background:#ffffff10;color:var(--mut)}.tabs button.active{background:var(--acc);color:#fff}
   .imgrow{display:flex;gap:8px}.imgrow button{flex:none}
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
   .chip{padding:8px 12px;font-size:13px;background:#ffffff14;border-radius:20px}.chip.done{background:#35c97a22;color:var(--ok)}
@@ -68,6 +68,7 @@
     <button data-tab="design" class="active">🎨 Design</button>
     <button data-tab="blocks">🖼 Content</button>
     <button data-tab="apps">📲 Apps</button>
+    <button data-tab="notify">🔔 Notify</button>
   </div>
 
   <!-- ============ DESIGN ============ -->
@@ -104,6 +105,21 @@
     </div>
 
     <div class="card">
+      <h2>Style</h2>
+      <label>Quick themes</label><div class="chips" id="themes"></div>
+      <div class="two">
+        <div><label>Font</label><select id="d_font"><option value="system">System</option><option value="serif">Serif</option><option value="mono">Mono</option><option value="fun">Fun</option></select></div>
+        <div><label>Card style</label><select id="d_cstyle"><option value="glass">Glass</option><option value="solid">Solid</option><option value="outline">Outline</option></select></div>
+      </div>
+      <label>Clock size <span id="v_clk"></span></label><input id="d_clksize" type="range" min="36" max="100">
+      <label>Card roundness <span id="v_crad"></span></label><input id="d_crad" type="range" min="0" max="32">
+      <label>Background angle <span id="v_ang"></span></label><input id="d_angle" type="range" min="0" max="360">
+      <label>Text color</label><input id="d_txt" type="color">
+      <label class="row"><span>Category headings</span><span class="sw"><input type="checkbox" id="d_heads"><span></span></span></label>
+      <label class="row"><span>🔔 Notification bell</span><span class="sw"><input type="checkbox" id="d_bell"><span></span></span></label>
+    </div>
+
+    <div class="card">
       <h2>Show / hide</h2>
       <label class="row first"><span>Clock</span><span class="sw"><input type="checkbox" id="d_clock"><span></span></span></label>
       <label class="row"><span>24-hour time</span><span class="sw"><input type="checkbox" id="d_24h"><span></span></span></label>
@@ -135,6 +151,34 @@
       <div class="actions"><button id="bSave">Save</button><button id="bCancel" class="ghost hide">Cancel</button></div>
     </div>
     <div class="card"><h2>Blocks <span id="bCount" style="color:var(--mut);font-weight:400"></span></h2><div id="bList"></div></div>
+  </div>
+
+  <!-- ============ NOTIFY ============ -->
+  <div id="tab-notify" class="tab hide">
+    <div class="card">
+      <h2>Send message</h2>
+      <p class="hint">Quick messages (tap to fill):</p><div class="chips" id="ntpl" style="margin:0 0 6px"></div>
+      <div class="two">
+        <div><label>Send to</label><select id="n_target"></select></div>
+        <div><label>Show as</label><select id="n_kind"><option value="notify">🔔 Notification bar</option><option value="popup">🪟 Popup on launcher</option><option value="both">🔔 + 🪟 Both</option></select></div>
+      </div>
+      <label>Title *</label><input id="n_title" type="text" placeholder="Please take back the phone">
+      <label>Message</label><textarea id="n_body"></textarea>
+      <label>Photo / ad image (popup)</label><div class="imgrow"><input id="n_image" type="url" placeholder="https://… or tap 📷"><button class="ghost" data-up="n_image">📷</button></div>
+      <div class="two">
+        <div><label>Button text</label><input id="n_btn" type="text" placeholder="Open"></div>
+        <div><label>Button / tap link</label><input id="n_link" type="text" placeholder="https://… or app:com.pkg"></div>
+      </div>
+      <div class="two">
+        <div><label>Priority</label><select id="n_prio"><option value="normal">Normal</option><option value="high">High (heads-up)</option></select></div>
+        <div><label>Expires</label><select id="n_exp"><option value="0">Never</option><option value="1">1 hour</option><option value="24">1 day</option><option value="168">1 week</option></select></div>
+      </div>
+      <label class="row"><span>Keep showing popup every time the launcher opens<br><small style="color:var(--mut)">until it expires or you delete it</small></span><span class="sw"><input type="checkbox" id="n_repeat"><span></span></span></label>
+      <div class="actions"><button id="nSend">Send now</button></div>
+      <p class="hint" style="margin-top:10px">Bar notifications arrive in ~30 s while the launcher is open, ~15 min in the background. Popups appear when the launcher is opened.</p>
+    </div>
+    <div class="card"><h2>Devices <span id="dCount" style="color:var(--mut);font-weight:400"></span></h2><p class="hint">Each phone appears after it opens the launcher. 🟢 = online now.</p><div id="dList"></div></div>
+    <div class="card"><h2>History</h2><div id="nList"></div></div>
   </div>
 
   <!-- ============ APPS ============ -->
@@ -269,7 +313,7 @@ async function init(){
     const ok = await api('rpc/is_admin',{method:'POST',body:{}});
     if(!ok) warn('This account is not an admin yet. Run supabase.sql again in the Supabase SQL Editor (it adds every existing user as admin).');
   }catch(e){ warn(e.message+' — did you run supabase.sql in this Supabase project?') }
-  await Promise.all([loadDesign(), loadBlocks(), loadApps()]);
+  await Promise.all([loadDesign(), loadBlocks(), loadApps(), loadNotes()]);
 }
 
 /* ---------- small ui helpers ---------- */
@@ -294,6 +338,7 @@ const DESIGN = [
   ['d_24h','clock_24h','bool',false],['d_labels','show_labels','bool',true],['d_greeting','greeting','text',null],
   ['d_cols','columns','int',4],['d_shape','icon_shape','text','squircle'],['d_size','icon_size','int',54],
   ['d_accent','accent','text','#4f7cff'],['d_c1','bg_color1','text','#10131c'],['d_c2','bg_color2','text','#1b2338'],
+  ['d_font','font','text','system'],['d_clksize','clock_size','int',60],['d_txt','text_color','text','#ffffff'],['d_crad','card_radius','int',18],['d_cstyle','card_style','text','glass'],['d_angle','gradient_angle','int',160],['d_heads','show_headings','bool',true],['d_bell','show_bell','bool',true],
   ['d_wp','wallpaper_url','text',null],['d_dim','wallpaper_dim','int',0],['d_blur','wallpaper_blur','int',0]
 ];
 function fillDesign(s){
@@ -316,7 +361,7 @@ $('resetDesign').onclick = () => { if(confirm('Reset design to defaults? (press 
 $('clrWp').onclick = () => { $('d_wp').value=''; preview() };
 
 function preview(){
-  $('pv').style.background = 'linear-gradient(160deg,'+$('d_c1').value+','+$('d_c2').value+')';
+  $('pv').style.background = 'linear-gradient('+$('d_angle').value+'deg,'+$('d_c1').value+','+$('d_c2').value+')';
   const wp=$('d_wp').value.trim();
   $('pvwp').style.backgroundImage = wp ? 'url('+JSON.stringify(wp)+')' : 'none';
   $('pvwp').style.filter = 'blur('+($('d_blur').value/3)+'px)';
@@ -327,6 +372,9 @@ function preview(){
   const sz = Math.round($('d_size').value*0.6), rad = {round:'50%',square:'4px',squircle:'26%'}[$('d_shape').value];
   document.querySelectorAll('#pvrow i').forEach(i=>{i.style.width=i.style.height=sz+'px';i.style.borderRadius=rad});
   $('pvbtn').style.background = $('d_accent').value;
+  $('pv').style.color=$('d_txt').value; $('pv').style.fontFamily={system:'system-ui,sans-serif',serif:'Georgia,serif',mono:'ui-monospace,monospace',fun:'"Comic Sans MS",cursive'}[$('d_font').value];
+  $('pvtime').style.fontSize=Math.round($('d_clksize').value*0.5)+'px';
+  $('v_clk').textContent=$('d_clksize').value+'px';$('v_crad').textContent=$('d_crad').value;$('v_ang').textContent=$('d_angle').value+'°';
 }
 DESIGN.forEach(([id]) => { $(id).addEventListener('input',preview); $(id).addEventListener('change',preview) });
 
@@ -450,6 +498,69 @@ function renderApps(){
     box.append(row);
   });
 }
+
+/* quick themes */
+const THEMES={Midnight:['#10131c','#1b2338','#4f7cff'],Sunset:['#2b1055','#ff6a3d','#ffb347'],Ocean:['#0f2027','#2c5364','#00c6ff'],Forest:['#0b3d2e','#134e4a','#34d399'],Candy:['#3a1c71','#d76d77','#ffaf7b'],Mono:['#0a0a0a','#2a2a2a','#ffffff']};
+Object.keys(THEMES).forEach(k=>$('themes').append(mkBtn(k,'chip',()=>{[$('d_c1').value,$('d_c2').value,$('d_accent').value]=THEMES[k];preview()})));
+
+/* =================== NOTIFICATIONS =================== */
+let notes=[], devices=[];
+const TEMPLATES=[['📱 Please take back the phone','Please return the phone to its owner. Thank you!'],['🔋 Low battery','Please charge the phone.'],['⏰ Time is up','Your time is up — please return the phone.'],['🛠 Maintenance','The system will be updated tonight.'],['🎁 Special offer','Check out today’s offer!'],['👋 Hello!','Welcome!']];
+TEMPLATES.forEach(([t,m])=>$('ntpl').append(mkBtn(t,'chip',()=>{$('n_title').value=t.replace(/^\S+\s/,'');$('n_body').value=m})));
+const KIND={notify:'🔔 bar',popup:'🪟 popup',both:'🔔+🪟'};
+const devName=id=>{const d=devices.find(x=>x.id===id);return d?(d.name||d.model||id.slice(0,6)):id.slice(0,6)};
+const online=d=>Date.now()-new Date(d.last_seen)<3*60000;
+
+async function loadDevices(){
+  try{ devices=await api('launcher_devices?select=*&order=last_seen.desc') }catch(e){ devices=[] }
+  const sel=$('n_target'),cur=sel.value; sel.replaceChildren(new Option('📣 Everyone','all'));
+  devices.forEach(d=>sel.append(new Option('📱 '+(d.name||d.model||d.id.slice(0,6)),d.id)));
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:'all';
+  $('dCount').textContent='('+devices.length+')';
+  const box=$('dList');box.replaceChildren();
+  if(!devices.length){box.textContent='No devices yet — open the new launcher on a phone.';return}
+  devices.forEach((d,i)=>{
+    const row=document.createElement('div');row.className='item'+(i===0?' first':'');
+    const meta=document.createElement('div');meta.className='meta';
+    const b=document.createElement('b');b.textContent=(online(d)?'🟢 ':'⚪ ')+(d.name||d.model||'Unnamed');
+    const s=document.createElement('small');s.textContent=(d.model||'')+' · seen '+new Date(d.last_seen).toLocaleString();
+    meta.append(b,s);
+    row.append(meta,
+      mkBtn('Send','ghost',()=>{$('n_target').value=d.id;$('n_title').scrollIntoView({behavior:'smooth'})}),
+      mkBtn('Name','ghost',async()=>{const v=prompt('Device name',d.name||'');if(v===null)return;try{await patch('launcher_devices',d.id,{name:v.trim()||null});loadDevices()}catch(e){toast(e.message)}}),
+      mkBtn('✕','danger',async()=>{if(!confirm('Remove this device from the list?'))return;try{await api('launcher_devices?id=eq.'+encodeURIComponent(d.id),{method:'DELETE',prefer:'return=minimal'});loadDevices()}catch(e){toast(e.message)}}));
+    box.append(row);
+  });
+}
+async function loadNotes(){
+  try{ notes=await api('launcher_notifications?select=*&order=id.desc&limit=30') }catch(e){ return warn(e.message+' — run the new supabase.sql') }
+  await loadDevices();
+  const box=$('nList');box.replaceChildren();
+  if(!notes.length){box.textContent='Nothing sent yet.';return}
+  notes.forEach((n,i)=>{
+    const row=document.createElement('div');row.className='item'+(i===0?' first':'')+(n.expires_at&&new Date(n.expires_at)<new Date()?' off':'');
+    const meta=document.createElement('div');meta.className='meta';
+    const b=document.createElement('b');b.textContent=(n.priority==='high'?'❗ ':'')+n.title;
+    const s=document.createElement('small');s.textContent=new Date(n.created_at).toLocaleString()+' · '+(!n.target||n.target==='all'?'Everyone':devName(n.target))+' · '+(KIND[n.kind]||'🔔 bar')+(n.repeat_popup?' · repeat':'')+(n.expires_at?' · expires '+new Date(n.expires_at).toLocaleString():'');
+    meta.append(b,s);
+    row.append(meta,mkBtn('Resend','ghost',()=>sendNote({...n,expires_at:null})),mkBtn('✕','danger',async()=>{if(!confirm('Delete? (also removes the popup)'))return;try{await api('launcher_notifications?id=eq.'+n.id,{method:'DELETE',prefer:'return=minimal'});loadNotes()}catch(e){toast(e.message)}}));
+    box.append(row);
+  });
+}
+async function sendNote(n){
+  try{
+    await api('launcher_notifications',{method:'POST',prefer:'return=minimal',body:{title:n.title,body:n.body||null,link_url:n.link_url||null,priority:n.priority||'normal',
+      target:n.target||'all',kind:n.kind||'notify',image_url:n.image_url||null,button_text:n.button_text||null,expires_at:n.expires_at||null,repeat_popup:!!n.repeat_popup}});
+    toast('Sent ✔'); loadNotes();
+  }catch(e){ toast(e.message) }
+}
+$('nSend').onclick=async()=>{
+  const title=$('n_title').value.trim(); if(!title) return toast('Title is required');
+  const h=+$('n_exp').value;
+  await sendNote({title,body:clean($('n_body').value),link_url:clean($('n_link').value),priority:$('n_prio').value,target:$('n_target').value,kind:$('n_kind').value,
+    image_url:clean($('n_image').value),button_text:clean($('n_btn').value),repeat_popup:$('n_repeat').checked,expires_at:h?new Date(Date.now()+h*3600000).toISOString():null});
+  ['n_title','n_body','n_link','n_image','n_btn'].forEach(i=>$(i).value='');
+};
 
 show(!!session);
 </script></body></html>
