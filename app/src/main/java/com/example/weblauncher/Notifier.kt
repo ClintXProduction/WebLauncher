@@ -35,6 +35,15 @@ object Notifier {
 
     private fun str(o: JSONObject, k: String): String = if (o.isNull(k)) "" else o.getString(k)
 
+    fun deviceId(ctx: Context): String {
+        val sp = ctx.getSharedPreferences("notif", Context.MODE_PRIVATE)
+        val existing = sp.getString("device_id", null)
+        if (existing != null) return existing
+        val fresh = java.util.UUID.randomUUID().toString()
+        sp.edit().putString("device_id", fresh).apply()
+        return fresh
+    }
+
     @Synchronized
     fun poll(ctx: Context) {
         val sp = ctx.getSharedPreferences("notif", Context.MODE_PRIVATE)
@@ -45,10 +54,15 @@ object Notifier {
             return
         }
         val rows = get("launcher_notifications?select=*&id=gt.$last&order=id.asc&limit=10")
+        val dev = deviceId(ctx)
         for (i in 0 until rows.length()) {
             val r = rows.getJSONObject(i)
             val id = r.getLong("id")
-            show(ctx, id, str(r, "title"), str(r, "body"), str(r, "link_url"), str(r, "priority") == "high")
+            val target = str(r, "target")
+            val forMe = target == "" || target == "all" || target == dev
+            if (forMe && str(r, "kind") != "popup") {
+                show(ctx, id, str(r, "title"), str(r, "body"), str(r, "link_url"), str(r, "priority") == "high")
+            }
             sp.edit().putLong("last_id", id).apply()
         }
     }
