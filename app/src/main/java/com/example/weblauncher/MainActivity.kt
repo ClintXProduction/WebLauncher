@@ -246,6 +246,8 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun openUrl(url: String) = runOnUiThread { open(url) }
         @JavascriptInterface fun pollNotifications() { Thread { try { Notifier.poll(applicationContext) } catch (e: Exception) { } }.start() }
+        @JavascriptInterface fun deviceId(): String = Notifier.deviceId(applicationContext)
+        @JavascriptInterface fun deviceModel(): String = Build.MODEL
         @JavascriptInterface fun openSettings() = runOnUiThread { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         @JavascriptInterface fun toast(msg: String) = runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show() }
     }
