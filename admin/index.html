@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launcher Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+  :root{--bg:#0f1218;--card:#1a1f2b;--line:#2a3142;--txt:#eef1f7;--mut:#8b94a8;--acc:#4f7cff;--red:#ff5d5d}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,sans-serif}
+  main{max-width:640px;margin:0 auto;padding:16px 16px 80px}
+  h1{font-size:22px;margin:8px 0 16px}h2{font-size:16px;margin:0 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+  label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+  input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#11151d;color:var(--txt);font-size:16px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button{padding:12px 16px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:15px;cursor:pointer}
+  button.ghost{background:#ffffff14}button.danger{background:#ff5d5d22;color:var(--red)}
+  .actions{display:flex;gap:8px;margin-top:16px}.actions button{flex:1}
+  .item{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+  .item:first-of-type{border-top:0}
+  .ico{width:42px;height:42px;border-radius:10px;background:#ffffff14;display:grid;place-items:center;font-weight:700;overflow:hidden;flex:none}
+  .ico img{width:100%;height:100%;object-fit:cover}
+  .meta{flex:1;min-width:0}.meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .meta small{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item.off{opacity:.45}.item button{padding:8px 10px;font-size:13px}
+  #msg{position:fixed;left:16px;right:16px;bottom:16px;padding:12px;border-radius:12px;background:#222a3b;display:none;text-align:center}
+  .hide{display:none}
+</style></head>
+<body><main>
+<h1>📱 Launcher Admin</h1>
+
+<!-- SETUP (first time only) -->
+<section id="setup" class="card hide">
+  <h2>Connect Supabase</h2>
+  <label>Project URL</label><input id="s_url" placeholder="https://xxxx.supabase.co" autocapitalize="off">
+  <label>anon public key</label><input id="s_key" placeholder="eyJ..." autocapitalize="off">
+  <div class="actions"><button id="setupBtn">Connect</button></div>
+</section>
+
+<!-- LOGIN -->
+<section id="login" class="card hide">
+  <h2>Sign in</h2>
+  <label>Email</label><input id="email" type="email" autocomplete="username">
+  <label>Password</label><input id="pass" type="password" autocomplete="current-password">
+  <div class="actions"><button id="loginBtn">Sign in</button></div>
+  <div class="actions"><button id="resetBtn" class="ghost" style="font-size:12px">Change Supabase connection</button></div>
+</section>
+
+<!-- PANEL -->
+<section id="panel" class="hide">
+  <div class="card">
+    <h2 id="formTitle">Add app</h2>
+    <label>Name *</label><input id="f_name" placeholder="WhatsApp">
+    <label>Android package (opens if installed)</label><input id="f_package" placeholder="com.whatsapp" autocapitalize="off">
+    <label>Link (fallback / website / APK download)</label><input id="f_url" type="url" placeholder="https://...">
+    <label>Icon URL (optional)</label><input id="f_icon" type="url" placeholder="https://.../icon.png">
+    <div class="two">
+      <div><label>Category</label><input id="f_cat" value="General"></div>
+      <div><label>Order</label><input id="f_order" type="number" value="0"></div>
+    </div>
+    <div class="actions">
+      <button id="saveBtn">Save</button>
+      <button id="cancelBtn" class="ghost hide">Cancel</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Apps <span id="count" style="color:var(--mut);font-weight:400"></span></h2>
+    <div id="list"></div>
+  </div>
+  <button id="logoutBtn" class="ghost" style="width:100%">Sign out</button>
+</section>
+<div id="msg"></div>
+</main>
+
+<script>
+// >>> PASTE YOUR SUPABASE VALUES (Project Settings -> API). Use the ANON key, never service_role. <<<
+let SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+let SUPABASE_ANON_KEY = 'YOUR-ANON-KEY';
+const $ = id => document.getElementById(id);
+
+// If you did not edit the two lines above, the page asks for them once and remembers them on this device.
+try{const c=JSON.parse(localStorage.getItem('sbcfg')||'null');if(c){SUPABASE_URL=c.u;SUPABASE_ANON_KEY=c.k}}catch(e){}
+const configured = !SUPABASE_URL.includes('YOUR-PROJECT') && !SUPABASE_ANON_KEY.includes('YOUR-ANON');
+const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+$('setupBtn').onclick = () => {
+  const u=$('s_url').value.trim().replace(/\/+$/,''), k=$('s_key').value.trim();
+  if(!/^https:\/\/.+\.supabase\.co$/.test(u)) return toast('URL should look like https://xxxx.supabase.co');
+  if(k.length<40) return toast('That key looks too short');
+  localStorage.setItem('sbcfg', JSON.stringify({u,k})); location.reload();
+};
+let editId = null;
+
+function toast(t){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display='none',2500)}
+function show(loggedIn){$('login').classList.toggle('hide',loggedIn);$('panel').classList.toggle('hide',!loggedIn);if(loggedIn)load()}
+
+$('loginBtn').onclick = async () => {
+  const {error} = await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
+  if(error) toast(error.message);
+};
+$('logoutBtn').onclick = () => sb.auth.signOut();
+if(!configured){ $('setup').classList.remove('hide'); }
+else{
+  sb.auth.onAuthStateChange((_e, session) => show(!!session));
+  sb.auth.getSession().then(({data}) => show(!!data.session));
+}
+$('resetBtn').onclick = () => { localStorage.removeItem('sbcfg'); location.reload(); };
+
+function clean(v){v=v.trim();return v===''?null:v}
+function resetForm(){
+  editId=null;$('formTitle').textContent='Add app';
+  ['f_name','f_package','f_url','f_icon'].forEach(i=>$(i).value='');
+  $('f_cat').value='General';$('f_order').value=0;$('cancelBtn').classList.add('hide');
+}
+$('cancelBtn').onclick = resetForm;
+
+$('saveBtn').onclick = async () => {
+  const row = {
+    name: $('f_name').value.trim(), package: clean($('f_package').value), url: clean($('f_url').value),
+    icon_url: clean($('f_icon').value), category: clean($('f_cat').value) || 'General',
+    sort_order: parseInt($('f_order').value) || 0
+  };
+  if(!row.name) return toast('Name is required');
+  if(!row.package && !row.url) return toast('Add a package or a link');
+  const q = editId ? sb.from('apps').update(row).eq('id', editId) : sb.from('apps').insert(row);
+  const {error} = await q;
+  if(error) return toast(error.message);
+  toast(editId ? 'Updated ✔' : 'Added ✔'); resetForm(); load();
+};
+
+async function load(){
+  const {data, error} = await sb.from('apps').select('*').order('sort_order').order('name');
+  if(error) return toast(error.message);
+  $('count').textContent = '(' + data.length + ')';
+  const list = $('list'); list.replaceChildren();
+  if(!data.length){list.textContent='No apps yet.';return}
+  data.forEach(a => {
+    const row = document.createElement('div'); row.className = 'item' + (a.visible ? '' : ' off');
+    const ico = document.createElement('div'); ico.className = 'ico';
+    if(a.icon_url){const im=new Image();im.src=a.icon_url;im.onerror=()=>{ico.textContent=a.name[0]};ico.append(im)} else ico.textContent = a.name[0];
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const b = document.createElement('b'); b.textContent = a.name;
+    const s = document.createElement('small'); s.textContent = (a.category||'') + ' · #' + a.sort_order + ' · ' + (a.package || a.url);
+    meta.append(b, s);
+    const edit = document.createElement('button'); edit.className='ghost'; edit.textContent='Edit';
+    edit.onclick = () => {
+      editId=a.id;$('formTitle').textContent='Edit app';
+      $('f_name').value=a.name;$('f_package').value=a.package||'';$('f_url').value=a.url||'';
+      $('f_icon').value=a.icon_url||'';$('f_cat').value=a.category||'General';$('f_order').value=a.sort_order;
+      $('cancelBtn').classList.remove('hide');window.scrollTo({top:0,behavior:'smooth'});
+    };
+    const vis = document.createElement('button'); vis.className='ghost'; vis.textContent = a.visible ? 'Hide' : 'Show';
+    vis.onclick = async () => {const {error}=await sb.from('apps').update({visible:!a.visible}).eq('id',a.id);error?toast(error.message):load()};
+    const del = document.createElement('button'); del.className='danger'; del.textContent='✕';
+    del.onclick = async () => {
+      if(!confirm('Delete ' + a.name + '?')) return;
+      const {error}=await sb.from('apps').delete().eq('id',a.id);error?toast(error.message):load();
+    };
+    row.append(ico, meta, edit, vis, del); list.append(row);
+  });
+}
+</script></body></html>

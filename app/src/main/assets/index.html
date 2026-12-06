@@ -1,0 +1,99 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Home</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:linear-gradient(160deg,#10131c,#1b2338) fixed;color:#fff;font-family:system-ui,sans-serif;min-height:100vh}
+  header{padding:44px 20px 8px;text-align:center}
+  #time{font-size:60px;font-weight:200}#date{opacity:.6}
+  .bar{display:flex;gap:8px;padding:12px 16px}
+  .bar input{flex:1;padding:14px 16px;border-radius:14px;border:0;background:#ffffff1c;color:#fff;font-size:16px}
+  button{padding:14px 18px;border:0;border-radius:14px;background:#4f7cff;color:#fff;font-size:16px}
+  h3{margin:18px 16px 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;display:flex;justify-content:space-between}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 4px;padding:10px 8px}
+  .app{text-align:center;font-size:12px;background:none;padding:6px 2px;color:#fff;min-width:0}
+  .app .ico{width:54px;height:54px;border-radius:13px;margin:0 auto 6px;background:#ffffff1f;display:grid;place-items:center;font-size:22px;font-weight:600;overflow:hidden}
+  .app .ico img{width:100%;height:100%;object-fit:cover}
+  .app span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #status{text-align:center;font-size:11px;opacity:.4;padding:16px 0 40px}
+  .link{background:none;padding:0;font-size:12px;color:#8fb0ff}
+</style></head>
+<body>
+<header><div id="time"></div><div id="date"></div></header>
+<div class="bar"><input id="q" placeholder="Search the web" enterkeyhint="search"><button id="go">Go</button></div>
+
+<div id="store"></div>
+
+<h3><span>All installed apps</span><button class="link" id="toggle">Show</button></h3>
+<div id="installed" class="grid" style="display:none"></div>
+<div id="status"></div>
+
+<script>
+// >>> PASTE YOUR SUPABASE VALUES (anon key only) <<<
+const SB_URL = 'https://YOUR-PROJECT.supabase.co';
+const SB_KEY = 'YOUR-ANON-KEY';
+
+const $ = id => document.getElementById(id);
+const hasApp = typeof Android !== 'undefined';
+
+/* clock + search */
+function tick(){const d=new Date();
+  $('time').textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  $('date').textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});}
+tick();setInterval(tick,10000);
+function search(){const t=$('q').value.trim();if(t)location.href='https://www.google.com/search?q='+encodeURIComponent(t);}
+$('go').onclick=search;$('q').onkeydown=e=>{if(e.key==='Enter')search()};
+
+/* tile builder */
+function tile(name, iconUrl, pkg, onTap){
+  const b=document.createElement('button');b.className='app';
+  const ico=document.createElement('div');ico.className='ico';
+  const letter=()=>{ico.replaceChildren();ico.textContent=(name||'?')[0].toUpperCase()};
+  let src=iconUrl||(hasApp&&pkg?Android.getIcon(pkg):'');
+  if(src){const im=new Image();im.src=src;im.onerror=letter;ico.append(im)}else letter();
+  const s=document.createElement('span');s.textContent=name;
+  b.append(ico,s);b.onclick=onTap;return b;
+}
+
+/* store apps from Supabase */
+function launch(a){
+  if(hasApp&&a.package&&Android.openApp(a.package))return;     // installed -> open it
+  if(a.url){hasApp?Android.openUrl(a.url):(location.href=a.url);return}
+  hasApp?Android.toast(a.name+' is not installed'):alert(a.name+' is not installed');
+}
+function renderStore(apps){
+  const root=$('store');root.replaceChildren();
+  const groups={};apps.forEach(a=>(groups[a.category||'General']??=[]).push(a));
+  Object.keys(groups).forEach(cat=>{
+    const h=document.createElement('h3');h.textContent=cat;
+    const g=document.createElement('div');g.className='grid';
+    groups[cat].forEach(a=>g.append(tile(a.name,a.icon_url,a.package,()=>launch(a))));
+    root.append(h,g);
+  });
+}
+async function loadStore(){
+  try{const c=JSON.parse(localStorage.getItem('apps_cache')||'null');if(c)renderStore(c)}catch(e){}
+  try{
+    const r=await fetch(SB_URL+'/rest/v1/apps?visible=eq.true&select=*&order=sort_order.asc,name.asc',
+      {headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}});
+    if(!r.ok)throw new Error(r.status);
+    const apps=await r.json();renderStore(apps);
+    try{localStorage.setItem('apps_cache',JSON.stringify(apps))}catch(e){}
+    $('status').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  }catch(e){$('status').textContent='Offline – showing saved list'}
+}
+loadStore();
+
+/* installed apps drawer */
+let built=false;
+$('toggle').onclick=()=>{
+  const g=$('installed'),open=g.style.display==='none';
+  g.style.display=open?'grid':'none';$('toggle').textContent=open?'Hide':'Show';
+  if(open&&!built&&hasApp){built=true;
+    JSON.parse(Android.getApps()).forEach(a=>g.append(tile(a.name,'',a.package,()=>Android.openApp(a.package))));}
+  if(open&&!hasApp)g.textContent='Open inside the launcher app to see installed apps';
+};
+window.addEventListener('homepressed',()=>window.scrollTo(0,0));
+</script></body></html>
