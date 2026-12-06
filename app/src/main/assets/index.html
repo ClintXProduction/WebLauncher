@@ -6,18 +6,27 @@
 <style>
   :root{--cols:4;--accent:#4f7cff;--isz:54px;--rad:26%}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;background:linear-gradient(160deg,#10131c,#1b2338) fixed;color:#fff;font-family:system-ui,sans-serif;min-height:100vh;padding-bottom:130px;text-shadow:0 1px 3px #0006}
-  #wp{position:fixed;inset:-24px;background-size:cover;background-position:center;z-index:-2;display:none}
-  #dim{position:fixed;inset:0;background:#000;opacity:0;z-index:-1;pointer-events:none}
+  body{margin:0;background:#10131c;color:var(--txt,#fff);font-family:system-ui,sans-serif;min-height:100vh;padding-bottom:130px;text-shadow:0 1px 3px #0006}
+  #bg,#wp,#dim{position:fixed;top:0;left:0;right:0;bottom:0;z-index:0;pointer-events:none}
+  #wp{top:-24px;left:-24px;right:-24px;bottom:-24px;background-size:cover;background-position:center;background-repeat:no-repeat;display:none}
+  #dim{background:#000;opacity:0}
+  #ui{position:relative;z-index:1}
+  #bell{position:fixed;top:14px;right:14px;z-index:3;padding:8px 11px;font-size:18px;border-radius:14px;background:#00000055;display:none}
+  #dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#ff4d4d;display:none}
+  #npanel{position:fixed;top:0;left:0;right:0;bottom:0;z-index:5;background:#000d;display:none;overflow:auto;padding:16px 16px 30px}
+  .nit{background:#ffffff1c;border-radius:14px;padding:12px 14px;margin-bottom:10px}
+  .nit b{display:block}.nit p{margin:4px 0 0;opacity:.8;font-size:14px}.nit small{opacity:.5;font-size:11px}
+  body.nohead #store h3{display:none}
+  body.cs-solid .blk{background:#1d2433}body.cs-outline .blk{background:transparent;border:1px solid #ffffff55}
   header{padding:44px 20px 8px;text-align:center}
-  #time{font-size:60px;font-weight:200}#date{opacity:.7}#greet{margin-top:6px;font-size:16px;opacity:.9}
+  #time{font-size:var(--clk,60px);font-weight:200}#date{opacity:.7}#greet{margin-top:6px;font-size:16px;opacity:.9}
   .bar{display:flex;gap:8px;padding:12px 16px}
   .bar input{flex:1;padding:14px 16px;border-radius:14px;border:0;background:#ffffff26;color:#fff;font-size:16px;text-shadow:none}
   .bar input::placeholder{color:#ffffffa0}
   button{padding:14px 18px;border:0;border-radius:14px;background:var(--accent);color:#fff;font-size:16px}
   h3{margin:18px 16px 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;display:flex;justify-content:space-between;align-items:center}
   .grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:16px 4px;padding:10px 8px}
-  .app{text-align:center;font-size:12px;background:none;padding:6px 2px;color:#fff;min-width:0;text-shadow:0 1px 3px #0008}
+  .app{text-align:center;font-size:12px;background:none;padding:6px 2px;color:var(--txt,#fff);min-width:0;text-shadow:0 1px 3px #0008}
   .app .ico{width:var(--isz);height:var(--isz);border-radius:var(--rad);margin:0 auto 6px;background:#ffffff26;display:grid;place-items:center;font-size:calc(var(--isz)*.4);font-weight:600;overflow:hidden}
   .app .ico img{width:100%;height:100%;object-fit:cover}
   .app span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -27,7 +36,7 @@
   #dock{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#0b0e14c0;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
   #dock .app{width:calc(var(--isz) + 22px)}
   /* content blocks */
-  .blk{margin:10px 16px;border-radius:18px;overflow:hidden;background:#ffffff1c;text-shadow:none}
+  .blk{margin:10px 16px;border-radius:var(--crad,18px);overflow:hidden;background:#ffffff1c;text-shadow:none}
   .blk.tap{cursor:pointer}.blk.tap:active{transform:scale(.99)}
   .bt{padding:12px 14px}.bt b{display:block;font-size:16px}
   .bt p{margin:4px 0 0;opacity:.85;font-size:14px;white-space:pre-wrap;line-height:1.35}
@@ -36,9 +45,11 @@
   .blk.banner .bt{width:100%;background:linear-gradient(transparent,#000b);color:#fff;padding-top:36px}
   .blk.notice{background:var(--accent)}
   .blk.notice .bt{padding:10px 14px}
+  body .blk.notice{background:var(--accent)}
 </style></head>
 <body>
-<div id="wp"></div><div id="dim"></div>
+<div id="bg"></div><div id="wp"></div><div id="dim"></div>
+<div id="ui">
 <header id="hdr"><div id="time"></div><div id="date"></div><div id="greet"></div></header>
 <div class="bar" id="bar"><input id="q" placeholder="Search the web" enterkeyhint="search"><button id="go">Go</button></div>
 
@@ -51,7 +62,10 @@
   <div id="installed" class="grid" style="display:none"></div>
 </div>
 <div id="status"></div>
+</div>
 <div id="dock" style="display:none"></div>
+<button id="bell">🔔<i id="dot"></i></button>
+<div id="npanel"><div style="text-align:right"><button id="nclose">✕ Close</button></div><div id="nlist" style="margin-top:12px"></div></div>
 
 <script>
 const SB_URL = 'https://zimaxfdivtlxzmphlntv.supabase.co';
@@ -60,8 +74,9 @@ const SB_KEY = 'sb_publishable_gI3YC-jGC-7a7BdFRO6OiQ_BLsI1xPI';
 const $ = id => document.getElementById(id);
 const hasApp = typeof Android !== 'undefined';
 const DEF = {show_installed:false,show_search:true,show_clock:true,columns:4,clock_24h:false,greeting:'',wallpaper_url:'',
-  wallpaper_dim:0,wallpaper_blur:0,bg_color1:'#10131c',bg_color2:'#1b2338',accent:'#4f7cff',icon_shape:'squircle',icon_size:54,show_labels:true};
-let apps = [], blocks = [], cfg = {...DEF};
+  wallpaper_dim:0,wallpaper_blur:0,bg_color1:'#10131c',bg_color2:'#1b2338',accent:'#4f7cff',icon_shape:'squircle',icon_size:54,show_labels:true,font:'system',clock_size:60,text_color:'#ffffff',card_radius:18,card_style:'glass',gradient_angle:160,show_headings:true,show_bell:true};
+const FONTS={system:'system-ui,sans-serif',serif:'Georgia,serif',mono:'ui-monospace,Menlo,monospace',fun:'"Comic Sans MS","Chalkboard SE",cursive'};
+let apps = [], blocks = [], notes = [], wpState = '', cfg = {...DEF};
 
 /* ---------- clock / search ---------- */
 function tick(){
@@ -130,10 +145,12 @@ function applyCfg(){
   r.setProperty('--accent',cfg.accent||'#4f7cff');
   r.setProperty('--isz',(cfg.icon_size||54)+'px');
   r.setProperty('--rad',{round:'50%',square:'8px',squircle:'26%'}[cfg.icon_shape]||'26%');
-  document.body.style.background='linear-gradient(160deg,'+(cfg.bg_color1||'#10131c')+','+(cfg.bg_color2||'#1b2338')+') fixed';
-  const wp=$('wp');
-  if(cfg.wallpaper_url){wp.style.backgroundImage='url('+JSON.stringify(cfg.wallpaper_url)+')';wp.style.filter='blur('+(cfg.wallpaper_blur||0)+'px)';wp.style.display='block'}
-  else wp.style.display='none';
+  r.setProperty('--txt',cfg.text_color||'#ffffff');r.setProperty('--clk',(cfg.clock_size||60)+'px');r.setProperty('--crad',(cfg.card_radius??18)+'px');
+  document.body.style.fontFamily=FONTS[cfg.font]||FONTS.system;
+  $('bg').style.background='linear-gradient('+(cfg.gradient_angle??160)+'deg,'+(cfg.bg_color1||'#10131c')+','+(cfg.bg_color2||'#1b2338')+')';
+  document.body.classList.toggle('nohead',cfg.show_headings===false);
+  document.body.classList.remove('cs-glass','cs-solid','cs-outline');document.body.classList.add('cs-'+(cfg.card_style||'glass'));
+  setWallpaper(cfg.wallpaper_url);
   $('dim').style.opacity=(cfg.wallpaper_dim||0)/100;
   $('hdr').style.display=(cfg.show_clock||cfg.greeting)?'':'none';
   $('time').style.display=$('date').style.display=cfg.show_clock?'':'none';
@@ -143,6 +160,44 @@ function applyCfg(){
   document.body.classList.toggle('nolabels',cfg.show_labels===false);
   tick();
 }
+
+/* ---------- wallpaper (preloaded, so a bad link is reported instead of silently failing) ---------- */
+let syncedAt='';
+function setStatus(){$('status').textContent='Synced '+syncedAt+(cfg.wallpaper_url?' · wallpaper '+wpState:'')}
+function setWallpaper(url){
+  const wp=$('wp');
+  wp.style.filter='blur('+(cfg.wallpaper_blur||0)+'px)';$('dim').style.opacity=(cfg.wallpaper_dim||0)/100;
+  if(!url){wp.style.display='none';wpState='';wp.dataset.url='';return}
+  if(wp.dataset.url===url){wp.style.display='block';return}
+  wpState='loading…';
+  const t=new Image();
+  t.onload=()=>{wp.style.backgroundImage='url("'+url.replace(/"/g,'%22')+'")';wp.dataset.url=url;wp.style.display='block';wpState='✓';setStatus()};
+  t.onerror=()=>{wpState='failed to load (check the photo link)';setStatus()};
+  t.src=url;
+}
+
+/* ---------- notification bell ---------- */
+function seenId(){try{return +localStorage.getItem('seen_n')||0}catch(e){return 0}}
+function renderBell(){
+  $('bell').style.display=(cfg.show_bell!==false&&notes.length)?'block':'none';
+  $('dot').style.display=notes.some(n=>n.id>seenId())?'block':'none';
+}
+$('bell').onclick=()=>{
+  const l=$('nlist');l.replaceChildren();
+  notes.forEach(n=>{
+    const d=document.createElement('div');d.className='nit';
+    const b=document.createElement('b');b.textContent=n.title;d.append(b);
+    if(n.body){const p=document.createElement('p');p.textContent=n.body;d.append(p)}
+    const s=document.createElement('small');s.textContent=new Date(n.created_at).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});d.append(s);
+    if(n.link_url)d.onclick=()=>{$('npanel').style.display='none';openLink(n.link_url,n.title)};
+    l.append(d);
+  });
+  $('npanel').style.display='block';
+  try{localStorage.setItem('seen_n',String(Math.max(0,...notes.map(n=>n.id))))}catch(e){}
+  $('dot').style.display='none';
+};
+$('nclose').onclick=()=>{$('npanel').style.display='none'};
+setInterval(()=>{if(!document.hidden)try{Android.pollNotifications()}catch(e){}},30000);
 
 /* ---------- apps ---------- */
 function renderApps(){
@@ -160,26 +215,27 @@ function renderApps(){
   pins.forEach(a=>dock.append(tile(a.name,a.icon_url,a.package,()=>launch(a))));
   dock.style.display=pins.length?'flex':'none';
 }
-function renderAll(){applyCfg();renderBlocks();renderApps()}
+function renderAll(){applyCfg();renderBlocks();renderApps();renderBell()}
 
 /* ---------- live sync with Supabase ---------- */
 async function get(path){
-  const r=await fetch(SB_URL+'/rest/v1/'+path,{headers:{apikey:SB_KEY}});
+  const r=await fetch(SB_URL+'/rest/v1/'+path,{headers:{apikey:SB_KEY},cache:'no-store'});
   if(!r.ok)throw new Error(r.status);return r.json();
 }
 async function sync(){
   try{
-    const [a,s,b]=await Promise.all([
+    const [a,s,b,n]=await Promise.all([
       get('apps?visible=eq.true&select=*&order=sort_order.asc,name.asc'),
       get('launcher_settings?id=eq.1&select=*'),
-      get('launcher_blocks?visible=eq.true&select=*&order=sort_order.asc,created_at.asc')]);
-    apps=a;blocks=b;cfg={...DEF,...Object.fromEntries(Object.entries(s[0]||{}).filter(([,v])=>v!==null))};
-    try{localStorage.setItem('lc_cache2',JSON.stringify({apps,blocks,cfg}))}catch(e){}
+      get('launcher_blocks?visible=eq.true&select=*&order=sort_order.asc,created_at.asc'),
+      get('launcher_notifications?select=*&order=id.desc&limit=20').catch(()=>[])]);
+    apps=a;blocks=b;notes=n;cfg={...DEF,...Object.fromEntries(Object.entries(s[0]||{}).filter(([,v])=>v!==null))};
+    try{localStorage.setItem('lc_cache2',JSON.stringify({apps,blocks,cfg,notes}))}catch(e){}
     renderAll();
-    $('status').textContent='Synced '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    syncedAt=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});setStatus();try{Android.pollNotifications()}catch(e){}
   }catch(e){$('status').textContent='Offline – showing saved version'}
 }
-try{const c=JSON.parse(localStorage.getItem('lc_cache2')||'null');if(c){apps=c.apps;blocks=c.blocks;cfg={...DEF,...c.cfg}}}catch(e){}
+try{const c=JSON.parse(localStorage.getItem('lc_cache2')||'null');if(c){apps=c.apps;blocks=c.blocks;notes=c.notes||[];cfg={...DEF,...c.cfg}}}catch(e){}
 renderAll();tick();
 sync();
 setInterval(sync,60000);
