@@ -16,11 +16,13 @@
   #npanel{position:fixed;top:0;left:0;right:0;bottom:0;z-index:5;background:#000d;display:none;overflow:auto;padding:16px 16px 30px}
   .nit{background:#ffffff1c;border-radius:14px;padding:12px 14px;margin-bottom:10px}
   .nit b{display:block}.nit p{margin:4px 0 0;opacity:.8;font-size:14px}.nit small{opacity:.5;font-size:11px}
-  #popup{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center;padding:24px}
+  #popup,#ring,#consent{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center;padding:24px}
   .pbox{background:#1b2338;border-radius:22px;max-width:420px;width:100%;overflow:hidden;text-align:center;padding-bottom:16px;text-shadow:none}
   #pimg{width:100%;max-height:230px;object-fit:cover;display:none}
   .pbox h2{margin:16px 16px 6px}.pbox p{margin:0 18px 14px;opacity:.85;white-space:pre-wrap}
   .pbox button{margin:4px 6px}#pclose{background:#ffffff1c}
+  #banner{position:fixed;top:-160px;left:12px;right:12px;z-index:8;background:var(--accent);color:#fff;border-radius:16px;padding:12px 14px;transition:top .35s;text-shadow:none;box-shadow:0 8px 24px #0008}
+  #banner.on{top:calc(12px + env(safe-area-inset-top))}#banner b{display:block}#banner span{opacity:.9;font-size:14px}
   body.nohead #store h3{display:none}
   body.cs-solid .blk{background:#1d2433}body.cs-outline .blk{background:transparent;border:1px solid #ffffff55}
   header{padding:44px 20px 8px;text-align:center}
@@ -67,8 +69,12 @@
   <div id="installed" class="grid" style="display:none"></div>
 </div>
 <div id="status"></div>
+<div style="text-align:center"><button class="link" id="uoff" style="display:none">📊 Activity log is ON — tap to turn off</button></div>
 </div>
 <div id="dock" style="display:none"></div>
+<div id="banner"></div>
+<div id="ring"><div class="pbox"><h2>📢 This phone is ringing</h2><p>Someone is looking for this phone.</p><button id="rstop">Stop</button></div></div>
+<div id="consent"><div class="pbox"><h2>📊 Activity log</h2><p>The admin turned on a log of which apps you open from this launcher. Allow it? You can turn it off any time.</p><button id="cyes">Allow</button><button id="cno">No thanks</button></div></div>
 <div id="popup"><div class="pbox"><img id="pimg" alt=""><h2 id="ptitle"></h2><p id="pbody"></p><button id="pgo"></button><button id="pclose">Dismiss</button></div></div>
 <button id="bell">🔔<i id="dot"></i></button>
 <div id="npanel"><div style="text-align:right"><button id="nclose">✕ Close</button></div><div id="nlist" style="margin-top:12px"></div></div>
@@ -80,7 +86,7 @@ const SB_KEY = 'sb_publishable_gI3YC-jGC-7a7BdFRO6OiQ_BLsI1xPI';
 const $ = id => document.getElementById(id);
 const hasApp = typeof Android !== 'undefined';
 const DEF = {show_installed:false,show_search:true,show_clock:true,columns:4,clock_24h:false,greeting:'',wallpaper_url:'',
-  wallpaper_dim:0,wallpaper_blur:0,bg_color1:'#10131c',bg_color2:'#1b2338',accent:'#4f7cff',icon_shape:'squircle',icon_size:54,show_labels:true,font:'system',clock_size:60,text_color:'#ffffff',card_radius:18,card_style:'glass',gradient_angle:160,show_headings:true,show_bell:true};
+  wallpaper_dim:0,wallpaper_blur:0,bg_color1:'#10131c',bg_color2:'#1b2338',accent:'#4f7cff',icon_shape:'squircle',icon_size:54,show_labels:true,usage_logging:false,font:'system',clock_size:60,text_color:'#ffffff',card_radius:18,card_style:'glass',gradient_angle:160,show_headings:true,show_bell:true};
 const FONTS={system:'system-ui,sans-serif',serif:'Georgia,serif',mono:'ui-monospace,Menlo,monospace',fun:'"Comic Sans MS","Chalkboard SE",cursive'};
 function devId(){
   try{ if(hasApp) return Android.deviceId() }catch(e){}
@@ -101,7 +107,7 @@ $('go').onclick=search;$('q').onkeydown=e=>{if(e.key==='Enter')search()};
 
 /* ---------- launching ---------- */
 function launch(a){
-  if(hasApp&&a.package&&Android.openApp(a.package))return;      // installed -> open it
+  if(hasApp&&a.package&&Android.openApp(a.package)){logOpen(a.package,a.name);return}      // installed -> open it
   if(a.url){hasApp?Android.openUrl(a.url):(location.href=a.url);return}
   hasApp?Android.toast(a.name+' is not installed'):alert(a.name+' is not installed');
 }
@@ -204,9 +210,38 @@ function maybePopup(){
   pop.style.display='flex';
 }
 function registerDevice(){
-  let m='';try{m=Android.deviceModel()}catch(e){}
-  fetch(SB_URL+'/rest/v1/rpc/register_device',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_id:DEV,p_model:m||null})}).catch(()=>{});
+  let m='',bt=null,ch=null;try{m=Android.deviceModel();const b=Android.battery().split(',');bt=+b[0];ch=b[1]==='1'}catch(e){}
+  fetch(SB_URL+'/rest/v1/rpc/register_device',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_id:DEV,p_model:m||null,p_battery:bt,p_charging:ch})}).catch(()=>{});
 }
+
+/* ---------- banner, usage log (with consent), find-phone overlay ---------- */
+let bannerSeen=null;
+function maybeBanner(){
+  const L=vnotes(),mx=Math.max(0,...L.map(n=>n.id));
+  if(bannerSeen===null){bannerSeen=mx;return}
+  const n=L.find(n=>n.kind==='banner'&&n.id>bannerSeen);bannerSeen=Math.max(bannerSeen,mx);
+  if(!n)return;
+  const b=$('banner');b.replaceChildren();
+  const t=document.createElement('b');t.textContent=n.title;b.append(t);
+  if(n.body){const s=document.createElement('span');s.textContent=n.body;b.append(s)}
+  b.onclick=()=>{b.classList.remove('on');if(n.link_url)openLink(n.link_url,n.title)};
+  b.classList.add('on');clearTimeout(maybeBanner.t);maybeBanner.t=setTimeout(()=>b.classList.remove('on'),8000);
+}
+function usageOn(){try{return !!cfg.usage_logging&&localStorage.getItem('usage_ok')==='1'}catch(e){return false}}
+function logOpen(pkg,name){
+  if(!pkg||!usageOn())return;
+  fetch(SB_URL+'/rest/v1/rpc/log_usage',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_device:DEV,p_package:pkg,p_name:name||null})}).catch(()=>{});
+}
+function askConsent(){
+  let v=null;try{v=localStorage.getItem('usage_ok')}catch(e){}
+  if(cfg.usage_logging&&v===null)$('consent').style.display='flex';
+  $('uoff').style.display=usageOn()?'inline':'none';
+}
+$('cyes').onclick=()=>{try{localStorage.setItem('usage_ok','1')}catch(e){}$('consent').style.display='none';askConsent()};
+$('cno').onclick=()=>{try{localStorage.setItem('usage_ok','0')}catch(e){}$('consent').style.display='none';askConsent()};
+$('uoff').onclick=()=>{try{localStorage.setItem('usage_ok','0')}catch(e){}askConsent()};
+$('rstop').onclick=()=>{try{Android.stopRing()}catch(e){}$('ring').style.display='none'};
+setInterval(()=>{try{$('ring').style.display=Android.isRinging()?'flex':'none'}catch(e){}},1500);
 
 /* ---------- notification bell ---------- */
 function seenId(){try{return +localStorage.getItem('seen_n')||0}catch(e){return 0}}
@@ -247,7 +282,7 @@ function renderApps(){
   pins.forEach(a=>dock.append(tile(a.name,a.icon_url,a.package,()=>launch(a))));
   dock.style.display=pins.length?'flex':'none';
 }
-function renderAll(){applyCfg();renderBlocks();renderApps();renderBell();maybePopup()}
+function renderAll(){applyCfg();renderBlocks();renderApps();renderBell();maybePopup();askConsent()}
 
 /* ---------- live sync with Supabase ---------- */
 async function get(path){
@@ -263,7 +298,7 @@ async function sync(){
       get('launcher_notifications?select=*&order=id.desc&limit=20').catch(()=>[])]);
     apps=a;blocks=b;notes=n;cfg={...DEF,...Object.fromEntries(Object.entries(s[0]||{}).filter(([,v])=>v!==null))};
     try{localStorage.setItem('lc_cache2',JSON.stringify({apps,blocks,cfg,notes}))}catch(e){}
-    renderAll();
+    renderAll();maybeBanner();
     syncedAt=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});setStatus();registerDevice();try{Android.pollNotifications()}catch(e){}
   }catch(e){$('status').textContent='Offline – showing saved version'}
 }
@@ -280,7 +315,7 @@ $('toggle').onclick=()=>{
   const g=$('installed'),open=g.style.display==='none';
   g.style.display=open?'grid':'none';$('toggle').textContent=open?'Hide':'Show';
   if(open&&!built&&hasApp){built=true;
-    JSON.parse(Android.getApps()).forEach(a=>g.append(tile(a.name,'',a.package,()=>Android.openApp(a.package))));}
+    JSON.parse(Android.getApps()).forEach(a=>g.append(tile(a.name,'',a.package,()=>{if(Android.openApp(a.package))logOpen(a.package,a.name)})));}
   if(open&&!hasApp)g.textContent='Open inside the launcher app';
 };
 </script></body></html>
