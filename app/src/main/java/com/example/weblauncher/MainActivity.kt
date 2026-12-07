@@ -6,6 +6,7 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.os.BatteryManager
 import android.os.Build
 import android.app.Activity
 import android.app.AlertDialog
@@ -64,7 +65,16 @@ class MainActivity : Activity() {
         web.loadUrl(BuildConfig.HOME_URL)
         askNotifPermission()
         scheduleJob()
+        startWatch()
+        if (intent.getBooleanExtra("stop_ring", false)) Ringer.stop(this)
         handleLink(intent.getStringExtra("link"))
+    }
+
+    private fun startWatch() {
+        try {
+            val i = Intent(this, WatchService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+        } catch (e: Exception) { }
     }
 
     private fun askNotifPermission() {
@@ -245,15 +255,22 @@ class MainActivity : Activity() {
             return true
         }
         @JavascriptInterface fun openUrl(url: String) = runOnUiThread { open(url) }
-        @JavascriptInterface fun pollNotifications() { Thread { try { Notifier.poll(applicationContext) } catch (e: Exception) { } }.start() }
+        @JavascriptInterface fun pollNotifications() { Thread { try { Notifier.poll(applicationContext); Notifier.checkCommands(applicationContext) } catch (e: Exception) { } }.start() }
         @JavascriptInterface fun deviceId(): String = Notifier.deviceId(applicationContext)
         @JavascriptInterface fun deviceModel(): String = Build.MODEL
+        @JavascriptInterface fun isRinging(): Boolean = Ringer.ringing
+        @JavascriptInterface fun stopRing() { Ringer.stop(applicationContext) }
+        @JavascriptInterface fun battery(): String {
+            val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
+            return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).toString() + "," + (if (bm.isCharging) "1" else "0")
+        }
         @JavascriptInterface fun openSettings() = runOnUiThread { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         @JavascriptInterface fun toast(msg: String) = runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show() }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra("stop_ring", false)) Ringer.stop(this)
         handleLink(intent.getStringExtra("link"))
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             web.evaluateJavascript("window.dispatchEvent(new Event('homepressed'))", null)
