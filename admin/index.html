@@ -28,8 +28,8 @@
   .sw span{position:absolute;inset:0;background:#3a4256;border-radius:26px;transition:.2s}
   .sw span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
   .sw input:checked+span{background:var(--ok)}.sw input:checked+span:before{transform:translateX(20px)}
-  .tabs{display:flex;gap:6px;margin-bottom:16px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
-  .tabs button{flex:1;padding:10px 2px;font-size:13px;background:#ffffff10;color:var(--mut)}.tabs button.active{background:var(--acc);color:#fff}
+  .tabs{display:flex;overflow-x:auto;gap:6px;margin-bottom:16px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+  .tabs button{flex:1 0 auto;white-space:nowrap;padding:10px 12px;font-size:13px;background:#ffffff10;color:var(--mut)}.tabs button.active{background:var(--acc);color:#fff}
   .imgrow{display:flex;gap:8px}.imgrow button{flex:none}
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
   .chip{padding:8px 12px;font-size:13px;background:#ffffff14;border-radius:20px}.chip.done{background:#35c97a22;color:var(--ok)}
@@ -69,6 +69,7 @@
     <button data-tab="blocks">🖼 Content</button>
     <button data-tab="apps">📲 Apps</button>
     <button data-tab="notify">🔔 Notify</button>
+    <button data-tab="activity">📊 Activity</button>
   </div>
 
   <!-- ============ DESIGN ============ -->
@@ -160,7 +161,8 @@
       <p class="hint">Quick messages (tap to fill):</p><div class="chips" id="ntpl" style="margin:0 0 6px"></div>
       <div class="two">
         <div><label>Send to</label><select id="n_target"></select></div>
-        <div><label>Show as</label><select id="n_kind"><option value="notify">🔔 Notification bar</option><option value="popup">🪟 Popup on launcher</option><option value="both">🔔 + 🪟 Both</option></select></div>
+        <div><label>Show as</label><select id="n_kind"><option value="notify">🔔 Notification bar</option><option value="popup">🪟 Popup on launcher</option><option value="both">🔔 + 🪟 Both</option>
+<option value="banner">🏷 Banner (slides in at top of launcher)</option></select></div>
       </div>
       <label>Title *</label><input id="n_title" type="text" placeholder="Please take back the phone">
       <label>Message</label><textarea id="n_body"></textarea>
@@ -177,8 +179,24 @@
       <div class="actions"><button id="nSend">Send now</button></div>
       <p class="hint" style="margin-top:10px">Bar notifications arrive in ~30 s while the launcher is open, ~15 min in the background. Popups appear when the launcher is opened.</p>
     </div>
-    <div class="card"><h2>Devices <span id="dCount" style="color:var(--mut);font-weight:400"></span></h2><p class="hint">Each phone appears after it opens the launcher. 🟢 = online now.</p><div id="dList"></div></div>
+    <div class="card"><h2>Devices <span id="dCount" style="color:var(--mut);font-weight:400"></span></h2><p class="hint">Each phone appears after it opens the launcher. 🟢 = online now. 🔊 Ring = “find my phone” alarm (plays loud even on silent; starts within ~15 s).</p>
+    <div class="two"><div><select id="ringDur"><option value="30">Ring 30 s</option><option value="60" selected>Ring 1 min</option><option value="300">Ring 5 min</option></select></div><div><button id="ringAll" class="danger" style="width:100%">🔊 Find ALL phones</button></div></div><div id="dList"></div></div>
     <div class="card"><h2>History</h2><div id="nList"></div></div>
+  </div>
+
+  <!-- ============ ACTIVITY ============ -->
+  <div id="tab-activity" class="tab hide">
+    <div class="card">
+      <h2>App activity</h2>
+      <p class="hint">Records apps opened <b>from this launcher</b> only. Each phone user is asked to allow it first, sees a notice while it is on, and can turn it off — only people who agree are recorded.</p>
+      <label class="row first"><span>Record apps opened</span><span class="sw"><input type="checkbox" id="a_on"><span></span></span></label>
+    </div>
+    <div class="card">
+      <div class="two"><div><label>Device</label><select id="a_dev"></select></div><div><label>Period</label><select id="a_days"><option value="1">Today</option><option value="7" selected>7 days</option><option value="30">30 days</option></select></div></div>
+      <div class="actions"><button id="a_load" class="ghost">Refresh</button><button id="a_clear" class="danger">Clear log</button></div>
+    </div>
+    <div class="card"><h2>Most opened</h2><div id="a_top"></div></div>
+    <div class="card"><h2>Recent <span id="a_n" style="color:var(--mut);font-weight:400"></span></h2><div id="a_list"></div></div>
   </div>
 
   <!-- ============ APPS ============ -->
@@ -303,7 +321,7 @@ function show(on){ $('login').classList.toggle('hide',on); $('panel').classList.
 
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(t=>t.classList.add('hide'));
-  $('tab-'+b.dataset.tab).classList.remove('hide');
+  $('tab-'+b.dataset.tab).classList.remove('hide');if(b.dataset.tab==='activity')loadActivity();
   document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
 });
 
@@ -507,7 +525,7 @@ Object.keys(THEMES).forEach(k=>$('themes').append(mkBtn(k,'chip',()=>{[$('d_c1')
 let notes=[], devices=[];
 const TEMPLATES=[['📱 Please take back the phone','Please return the phone to its owner. Thank you!'],['🔋 Low battery','Please charge the phone.'],['⏰ Time is up','Your time is up — please return the phone.'],['🛠 Maintenance','The system will be updated tonight.'],['🎁 Special offer','Check out today’s offer!'],['👋 Hello!','Welcome!']];
 TEMPLATES.forEach(([t,m])=>$('ntpl').append(mkBtn(t,'chip',()=>{$('n_title').value=t.replace(/^\S+\s/,'');$('n_body').value=m})));
-const KIND={notify:'🔔 bar',popup:'🪟 popup',both:'🔔+🪟'};
+const KIND={notify:'🔔 bar',popup:'🪟 popup',both:'🔔+🪟',banner:'🏷 banner'};
 const devName=id=>{const d=devices.find(x=>x.id===id);return d?(d.name||d.model||id.slice(0,6)):id.slice(0,6)};
 const online=d=>Date.now()-new Date(d.last_seen)<3*60000;
 
@@ -523,9 +541,10 @@ async function loadDevices(){
     const row=document.createElement('div');row.className='item'+(i===0?' first':'');
     const meta=document.createElement('div');meta.className='meta';
     const b=document.createElement('b');b.textContent=(online(d)?'🟢 ':'⚪ ')+(d.name||d.model||'Unnamed');
-    const s=document.createElement('small');s.textContent=(d.model||'')+' · seen '+new Date(d.last_seen).toLocaleString();
+    const s=document.createElement('small');s.textContent=(d.model||'')+(d.battery!=null?' · 🔋'+d.battery+'%'+(d.charging?'⚡':''):'')+' · seen '+new Date(d.last_seen).toLocaleString();
     meta.append(b,s);
     row.append(meta,
+      mkBtn('🔊','ghost',()=>cmd(d.id,'ring')),mkBtn('⏹','ghost',()=>cmd(d.id,'stop')),
       mkBtn('Send','ghost',()=>{$('n_target').value=d.id;$('n_title').scrollIntoView({behavior:'smooth'})}),
       mkBtn('Name','ghost',async()=>{const v=prompt('Device name',d.name||'');if(v===null)return;try{await patch('launcher_devices',d.id,{name:v.trim()||null});loadDevices()}catch(e){toast(e.message)}}),
       mkBtn('✕','danger',async()=>{if(!confirm('Remove this device from the list?'))return;try{await api('launcher_devices?id=eq.'+encodeURIComponent(d.id),{method:'DELETE',prefer:'return=minimal'});loadDevices()}catch(e){toast(e.message)}}));
@@ -561,6 +580,41 @@ $('nSend').onclick=async()=>{
     image_url:clean($('n_image').value),button_text:clean($('n_btn').value),repeat_popup:$('n_repeat').checked,expires_at:h?new Date(Date.now()+h*3600000).toISOString():null});
   ['n_title','n_body','n_link','n_image','n_btn'].forEach(i=>$(i).value='');
 };
+
+async function cmd(target,action){
+  try{ await api('launcher_commands',{method:'POST',prefer:'return=minimal',body:{target,action,seconds:+$('ringDur').value}});
+    toast(action==='ring'?'🔊 Ring sent (starts within ~15 s)':'⏹ Stop sent') }catch(e){ toast(e.message) }
+}
+$('ringAll').onclick=()=>cmd('all','ring');
+
+/* =================== ACTIVITY =================== */
+async function loadActivity(){
+  try{ const [s]=await api('launcher_settings?id=eq.1&select=usage_logging'); $('a_on').checked=!!(s&&s.usage_logging) }catch(e){}
+  const sel=$('a_dev'),cur=sel.value; sel.replaceChildren(new Option('All devices','all'));
+  devices.forEach(d=>sel.append(new Option(d.name||d.model||d.id.slice(0,6),d.id)));
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:'all';
+  const since=new Date(Date.now()-(+$('a_days').value)*86400000).toISOString();
+  let q='launcher_usage?select=*&order=id.desc&limit=1000&opened_at=gte.'+encodeURIComponent(since);
+  if(sel.value!=='all') q+='&device_id=eq.'+encodeURIComponent(sel.value);
+  let rows=[]; try{ rows=await api(q) }catch(e){ return warn(e.message+' — run the new supabase.sql') }
+  const cnt={}; rows.forEach(r=>{const k=r.app_name||r.package;cnt[k]=(cnt[k]||0)+1});
+  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,10), mx=top.length?top[0][1]:1, tb=$('a_top'); tb.replaceChildren();
+  if(!top.length) tb.textContent='No activity recorded yet.';
+  top.forEach(([k,v])=>{const d=document.createElement('div');d.style.cssText='margin:8px 0';d.textContent=k+' · '+v;
+    const bar=document.createElement('div');bar.style.cssText='height:6px;border-radius:4px;margin-top:4px;background:var(--acc);width:'+Math.round(v/mx*100)+'%';d.append(bar);tb.append(d)});
+  $('a_n').textContent='('+rows.length+')';
+  const lb=$('a_list'); lb.replaceChildren();
+  rows.slice(0,100).forEach((r,i)=>{
+    const row=document.createElement('div');row.className='item'+(i===0?' first':'');
+    const meta=document.createElement('div');meta.className='meta';
+    const b=document.createElement('b');b.textContent=r.app_name||r.package;
+    const s=document.createElement('small');s.textContent=new Date(r.opened_at).toLocaleString()+' · '+devName(r.device_id);
+    meta.append(b,s);row.append(meta);lb.append(row);
+  });
+}
+$('a_on').onchange=async()=>{ try{ await api('launcher_settings?id=eq.1',{method:'PATCH',prefer:'return=minimal',body:{usage_logging:$('a_on').checked}}); toast('Saved ✔') }catch(e){ toast(e.message) } };
+$('a_load').onclick=loadActivity; $('a_dev').onchange=loadActivity; $('a_days').onchange=loadActivity;
+$('a_clear').onclick=async()=>{ if(!confirm('Delete the whole activity log?'))return; try{ await api('launcher_usage?id=gt.0',{method:'DELETE',prefer:'return=minimal'}); loadActivity() }catch(e){ toast(e.message) } };
 
 show(!!session);
 </script></body></html>
